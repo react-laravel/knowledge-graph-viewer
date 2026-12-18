@@ -11,6 +11,20 @@ import { createDefaultViewState } from '../src/view/viewState.js'
 import { ViewManager } from '../src/view/viewManager.js'
 import { defaultGraph } from '../src/data/defaultGraph.js'
 import { applyTimelineFilter } from '../src/view/chapterUtils.js'
+import { getLabelUrl } from '../src/view/linkUtils.js'
+
+describe('getLabelUrl', () => {
+  it('识别整段为 http(s) 链接的节点名称', () => {
+    expect(getLabelUrl('https://github.com/xxnuo/VibeGo')).toBe('https://github.com/xxnuo/VibeGo')
+    expect(getLabelUrl('  http://example.com/a?b=1 ')).toBe('http://example.com/a?b=1')
+  })
+
+  it('普通文本、混合文本与不安全协议不作为链接', () => {
+    for (const label of ['Xpath', 'example.com', '见 https://example.com', 'https://a.com 说明', 'javascript:alert(1)', 'https://', '', null]) {
+      expect(getLabelUrl(label)).toBeNull()
+    }
+  })
+})
 
 describe('relationCategories', () => {
   it('按关键词推断亲属', () => {

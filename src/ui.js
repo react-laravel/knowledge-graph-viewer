@@ -1,6 +1,7 @@
 import { exportJson, importJson, clearStorage } from './storage.js'
 import { getAggregatableTags } from './view/viewController.js'
 import { getTheme, setTheme } from './theme.js'
+import { getLabelUrl } from './view/linkUtils.js'
 
 export class SidebarPanel {
   constructor(store, graph, editor, viewManager, detailPanel) {
@@ -1132,6 +1133,12 @@ export class SidebarPanel {
     const selectedClass = isSelected ? 'selected' : ''
     const childrenClass = hasChildren && !isExpanded ? 'collapsed' : ''
 
+    const labelText = SidebarPanel.escapeHtml(node.label)
+    const labelUrl = getLabelUrl(node.label)
+    const labelHtml = labelUrl
+      ? `<a class="tree-link" data-tree-link href="${SidebarPanel.escapeHtml(labelUrl)}" target="_blank" rel="noopener noreferrer" title="打开链接">${labelText}</a>`
+      : labelText
+
     const childHtml = hasChildren
       ? `<div class="tree-children ${childrenClass}">${children.map((c) => this._renderTreeNode(c, childrenMap, depth + 1)).join('')}</div>`
       : ''
@@ -1139,7 +1146,7 @@ export class SidebarPanel {
     return `
       <div class="tree-node ${selectedClass}" data-id="${node.id}" style="padding-left: ${4 + depth * 10}px">
         <span class="tree-toggle ${toggleClass}" data-toggle="${node.id}"${hasChildren ? ` onclick="event.stopPropagation();window._kgToggle('${node.id}')"` : ''}>${toggleIcon}</span>
-        <span class="${labelClass}" data-select="${node.id}">${SidebarPanel.escapeHtml(node.label)}</span>
+        <span class="${labelClass}" data-select="${node.id}">${labelHtml}</span>
         <span class="tree-actions">
           <button class="tree-btn" data-edit="${node.id}" title="编辑">✎</button>
           ${isRoot ? '' : `<button class="tree-btn danger" data-delete="${node.id}" title="删除">×</button>`}
@@ -1172,6 +1179,9 @@ export class SidebarPanel {
     }
 
     this.treeView.addEventListener('click', (e) => {
+      // 链接交给浏览器打开，不触发节点选择；点击行内其余区域仍可选中。
+      if (e.target.closest('[data-tree-link]')) return
+
       // 操作按钮必须优先于整行选择，否则点击编辑/删除只会选中节点。
       const editBtn = e.target.closest('[data-edit]')
       if (editBtn) {
@@ -1207,7 +1217,7 @@ export class SidebarPanel {
     })
 
     this.treeView.addEventListener('dblclick', (e) => {
-      if (e.target.closest('[data-toggle], .tree-actions')) return
+      if (e.target.closest('[data-toggle], [data-tree-link], .tree-actions')) return
       const label = e.target.closest('[data-select]')
       const treeNode = !label ? e.target.closest('.tree-node') : null
       if (!label && !treeNode) return
@@ -1402,6 +1412,6 @@ export class SidebarPanel {
   }
 
   static escapeHtml(str) {
-    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   }
 }

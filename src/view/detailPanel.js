@@ -1,3 +1,5 @@
+import { normalizeHttpUrl } from './linkUtils.js'
+
 export class DetailPanel {
   constructor(container, viewManager, onNavigate) {
     this.el = container
@@ -214,19 +216,6 @@ function renderLinkRow(link) {
       </div>
     </div>
   `
-}
-
-function normalizeHttpUrl(value) {
-  const raw = String(value ?? '').trim()
-  if (!raw) return ''
-  const candidate = /^[a-z][a-z\d+.-]*:/i.test(raw) ? raw : `https://${raw}`
-  try {
-    const parsed = new URL(candidate)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
-    return parsed.href
-  } catch {
-    return null
-  }
 }
 
 function updateOpenLink(row, url, title = '') {

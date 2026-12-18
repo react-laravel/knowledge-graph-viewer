@@ -284,6 +284,40 @@ test.describe('知识图谱编辑器 - E2E', () => {
       await page.waitForTimeout(300)
     }
   })
+  test('节点树中的网址应在新标签页打开且不改变选择', async ({ page, context }) => {
+    const url = 'https://example.com/tree-link'
+    await context.route('https://example.com/**', (route) => route.fulfill({
+      contentType: 'text/html',
+      body: 'ok',
+    }))
+    await createMindMap(page)
+    await page.keyboard.press('Tab')
+    const editor = page.locator('.node-editor.editing textarea')
+    await expect(editor).toBeFocused()
+    await editor.fill(url)
+    await page.locator('#sidebar').click({ position: { x: 20, y: 20 } })
+    await page.click('.tab[data-tab="tree"]')
+    await page.evaluate(() => window.kgStore.selectAndFocus('root'))
+
+    const selected = page.locator('#tree-view .tree-node.selected')
+    await expect(selected).toHaveAttribute('data-id', 'root')
+    const link = page.locator('#tree-view [data-tree-link]')
+    await expect(link).toHaveCount(1)
+    const popupPromise = page.waitForEvent('popup')
+    await link.click()
+    const popup = await popupPromise
+    await expect(popup).toHaveURL(url)
+    await popup.close()
+    // 节点选择有 220ms 的双击判定延迟，等它过去再确认选择未变。
+    await page.waitForTimeout(300)
+    await expect(selected).toHaveAttribute('data-id', 'root')
+
+    // 点击行内空白处仍然选中该节点。
+    const row = page.locator('#tree-view .tree-node').filter({ has: page.locator('[data-tree-link]') })
+    await row.click({ position: { x: 3, y: 10 } })
+    await expect(row).toHaveClass(/selected/)
+  })
+
 
   test('节点树的编辑和删除按钮应该执行对应操作', async ({ page }) => {
     await page.click('.tab[data-tab="tree"]')

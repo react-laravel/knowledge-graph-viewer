@@ -1379,6 +1379,16 @@ select:focus {
   color: #5c4a32;
 }
 
+.tree-link {
+  color: #2f6fba;
+  text-decoration: none;
+}
+
+.tree-link:hover,
+.tree-link:focus-visible {
+  text-decoration: underline;
+}
+
 .tree-actions {
   display: none;
   gap: 2px;
@@ -2300,6 +2310,10 @@ body.theme-dark .node-editor textarea {
 body.theme-dark .node-editor.important-node textarea {
   color: #ff8f86;
   caret-color: #ff8f86;
+}
+
+body.theme-dark .tree-link {
+  color: #8fb4ff;
 }
 
 body.theme-dark .node-editor.male-node textarea,
