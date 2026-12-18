@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AppMenu } from '../components/AppMenu'
 import { AuthScreen } from '../components/AuthScreen'
 import { GraphWorkspace } from '../components/GraphWorkspace'
+import { ShortcutsDialog } from '../components/ShortcutsDialog'
 import { Sidebar } from '../components/Sidebar'
 import { Toolbar } from '../components/Toolbar'
 import type { WorkspaceController } from '../components/WorkspaceHud'
@@ -78,6 +79,7 @@ export function App() {
 
         <AppMenu />
       </div>
+      <ShortcutsDialog />
       <div id="toast" className="toast" role="status" aria-live="polite" aria-atomic="true" />
     </>
   )

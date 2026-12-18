@@ -103,13 +103,12 @@ test.describe('知识图谱编辑器 - E2E', () => {
     await expect(page.locator('#search-input')).toBeVisible()
     await expect(page.locator('#view-mode-select')).toBeVisible()
 
-    // 图谱管理不常驻，打开菜单后才显示；桌面菜单保留快捷键。
+    // 图谱管理不常驻，打开菜单后才显示。
     const select = page.locator('#graph-select')
     await expect(select).toBeHidden()
     await openAppMenu(page)
     await expect(select).toBeVisible()
     await expect(select.locator('option')).toHaveCount(1)
-    await expect(page.locator('#menu-shortcuts')).toBeVisible()
 
     await page.keyboard.press('Escape')
     const graphPane = page.locator('#graph-pane')
@@ -284,6 +283,7 @@ test.describe('知识图谱编辑器 - E2E', () => {
       await page.waitForTimeout(300)
     }
   })
+
   test('节点树中的网址应在新标签页打开且不改变选择', async ({ page, context }) => {
     const url = 'https://example.com/tree-link'
     await context.route('https://example.com/**', (route) => route.fulfill({
@@ -317,7 +317,6 @@ test.describe('知识图谱编辑器 - E2E', () => {
     await row.click({ position: { x: 3, y: 10 } })
     await expect(row).toHaveClass(/selected/)
   })
-
 
   test('节点树的编辑和删除按钮应该执行对应操作', async ({ page }) => {
     await page.click('.tab[data-tab="tree"]')
@@ -458,7 +457,6 @@ test.describe('知识图谱编辑器 - E2E', () => {
     await expect(toolbarSearch).toBeVisible()
     await expect(toolbarViewMode).toBeVisible()
     await expect(page.locator('#graph-select')).toBeHidden()
-    await expect(page.locator('#menu-shortcuts')).toBeHidden()
 
     await toolbarSearch.fill('贾母')
     await page.locator('#btn-clear-search').click()
@@ -499,7 +497,6 @@ test.describe('知识图谱编辑器 - E2E', () => {
     const menuButton = page.locator('#btn-app-menu')
     await menuButton.click()
     await expect(page.locator('#graph-select')).toBeVisible()
-    await expect(page.locator('#menu-shortcuts')).toBeHidden()
     await page.keyboard.press('Escape')
     await expect(page.locator('#app-menu')).not.toHaveClass(/app-menu-open/)
     await expect(menuButton).toBeFocused()

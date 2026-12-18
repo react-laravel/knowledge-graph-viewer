@@ -1446,6 +1446,39 @@ select:focus {
   cursor: grabbing;
 }
 
+.shortcuts-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #e0e0e0;
+  border-radius: 12px;
+  color: #333;
+  background: #fff;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
+}
+
+.shortcuts-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.shortcuts-dialog-body {
+  padding: 16px 20px;
+}
+
+.shortcuts-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.shortcuts-dialog-header h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
 .shortcut-list {
   list-style: none;
   padding: 0;
@@ -1771,8 +1804,7 @@ select:focus {
     padding: 0;
   }
 
-  .touch-hover-option,
-  .menu-shortcuts {
+  .touch-hover-option {
     display: none;
   }
 
@@ -2009,6 +2041,12 @@ body.theme-dark .account-bar,
 body.theme-dark .menu-disclosure,
 body.theme-dark .section,
 body.theme-dark .detail-edit-section,
+body.theme-dark .shortcuts-dialog {
+  color: #eef3ff;
+  background: #111827;
+  border-color: #2c3850;
+}
+
 body.theme-dark .shortcut-list li,
 body.theme-dark .detail-rel-list li {
   border-color: #273247;
@@ -2274,6 +2312,10 @@ body.theme-dark .tree-node.selected {
   background: #1d294b;
 }
 
+body.theme-dark .tree-link {
+  color: #8fb4ff;
+}
+
 body.theme-dark .tree-label.org {
   color: #d6c39a;
 }
@@ -2310,10 +2352,6 @@ body.theme-dark .node-editor textarea {
 body.theme-dark .node-editor.important-node textarea {
   color: #ff8f86;
   caret-color: #ff8f86;
-}
-
-body.theme-dark .tree-link {
-  color: #8fb4ff;
 }
 
 body.theme-dark .node-editor.male-node textarea,

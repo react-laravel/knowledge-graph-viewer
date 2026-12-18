@@ -1,18 +1,3 @@
-const shortcuts = [
-  ['移动视角', '拖拽画布'],
-  ['拖拽节点', <><kbd>Space</kbd> + 拖拽</>],
-  ['选择节点/连线', '单击'],
-  ['切换中心', '选择节点后点“设为中心”'],
-  ['渐进展开', '选择该模式后单击节点'],
-  ['移动已有节点', '选中后点“移动到…”'],
-  ['关联节点', <><kbd>Shift</kbd>+点击 / <kbd>L</kbd></>],
-  ['编辑节点/连线', <><kbd>Enter</kbd> / <kbd>F2</kbd> / 双击</>],
-  ['创建子节点', <kbd>Tab</kbd>],
-  ['编辑中创建同级', <kbd>Enter</kbd>],
-  ['删除所选', <kbd>Del</kbd>],
-  ['撤销', <kbd>⌘Z</kbd>],
-]
-
 export function AppMenu() {
   return (
     <aside id="app-menu" className="app-menu" aria-label="主菜单" aria-hidden="true" inert data-ui-chrome="">
@@ -43,20 +28,6 @@ export function AppMenu() {
             <button className="btn btn-block" id="btn-layout">重新布局</button>
             <button className="btn danger btn-block" id="btn-cleanup-placeholders" hidden>清理未完成节点</button>
             <button className="btn danger btn-block" id="btn-reset">恢复默认示例</button>
-          </div>
-        </details>
-
-        <details className="menu-disclosure menu-shortcuts" id="menu-shortcuts">
-          <summary>快捷键</summary>
-          <div id="panel-keys" className="menu-disclosure-content">
-            <ul className="shortcut-list">
-              {shortcuts.map(([description, keys]) => (
-                <li key={description as string}>
-                  <span className="shortcut-desc">{description}</span>
-                  <span className="shortcut-keys">{keys}</span>
-                </li>
-              ))}
-            </ul>
           </div>
         </details>
       </div>

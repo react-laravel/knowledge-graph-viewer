@@ -53,6 +53,64 @@ test.describe('画布编辑快捷键', () => {
     await expect(page.locator('#cy canvas').first()).toBeVisible()
   })
 
+  test('? 和 / 应随时开关快捷键模态框，且不影响画布', async ({ page }) => {
+    const dialog = page.locator('#shortcuts-dialog')
+    const canvas = page.locator('#cy')
+    await page.evaluate(() => window.kgStore.selectAndFocus('alpha'))
+    await canvas.focus()
+
+    for (const key of ['?', '/']) {
+      await page.keyboard.press(key)
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press(key)
+      await expect(dialog).toBeHidden()
+      await expect(canvas).toBeFocused()
+    }
+
+    // 打开期间 Delete 不应删除节点，Esc 只关闭模态框并保留选择。
+    await page.keyboard.press('?')
+    await dialog.locator('.shortcut-desc').first().click()
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    expect(await page.evaluate(() => window.cy.getElementById('alpha').length)).toBe(1)
+    expect(await page.evaluate(() => window.cy.$('node.selected').id())).toBe('alpha')
+
+    // 点击遮罩关闭。
+    await page.keyboard.press('?')
+    await expect(dialog).toBeVisible()
+    await page.mouse.click(5, 5)
+    await expect(dialog).toBeHidden()
+
+    // 菜单打开时也能查看，Esc 先关闭模态框，再关闭菜单。
+    await page.locator('#btn-app-menu').click()
+    await expect(page.locator('#app-menu')).toHaveClass(/app-menu-open/)
+    await page.keyboard.press('?')
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(page.locator('#app-menu')).toHaveClass(/app-menu-open/)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#app-menu')).not.toHaveClass(/app-menu-open/)
+  })
+
+  test('输入文字时 ? 和 / 应正常输入而不打开快捷键', async ({ page }) => {
+    const dialog = page.locator('#shortcuts-dialog')
+    const search = page.locator('#search-input')
+    await search.focus()
+    await page.keyboard.type('a/b?')
+    await expect(search).toHaveValue('a/b?')
+    await expect(dialog).toBeHidden()
+
+    await page.evaluate(() => window.kgStore.editNode('alpha'))
+    const input = page.locator('.node-editor.editing textarea')
+    await expect(input).toBeFocused()
+    await input.fill('')
+    await page.keyboard.type('a/b?')
+    await expect(input).toHaveValue('a/b?')
+    await expect(dialog).toBeHidden()
+  })
+
   test('选中节点后 Enter 和 F2 应直接进入编辑，Escape 保留名称', async ({ page }) => {
     const input = page.locator('.node-editor.editing textarea')
     for (const key of ['Enter', 'F2']) {
