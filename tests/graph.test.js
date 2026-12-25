@@ -43,3 +43,29 @@ describe('canvas visibility state', () => {
     cy.destroy()
   })
 })
+
+describe('graph sync', () => {
+  it('连续同步时不应因样式尚未计算而中断，导致画布被清空', () => {
+    const cy = cytoscape({
+      headless: true,
+      styleEnabled: true,
+      style: [
+        { selector: 'node', style: { width: 'label', height: 'label', label: 'data(label)' } },
+        { selector: 'edge', style: { 'curve-style': 'bezier' } },
+      ],
+    })
+    const manager = Object.create(GraphManager.prototype)
+    Object.assign(manager, { cy, _applyNodeDragMode: vi.fn() })
+    const elements = () => [
+      { data: { id: 'a', label: 'A' } },
+      { data: { id: 'b', label: 'B' } },
+      { data: { id: 'e1', source: 'a', target: 'b' } },
+      { data: { id: 'e2', source: 'a', target: 'b' } },
+    ]
+
+    manager.sync(elements())
+    expect(() => manager.sync(elements())).not.toThrow()
+    expect(cy.elements()).toHaveLength(4)
+    cy.destroy()
+  })
+})

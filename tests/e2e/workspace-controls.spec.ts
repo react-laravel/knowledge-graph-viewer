@@ -179,6 +179,8 @@ test.describe('画布工具', () => {
 
 for (const device of [
   { name: 'desktop', width: 1440, height: 900 },
+  { name: 'laptop', width: 1280, height: 720 },
+  { name: 'small laptop', width: 1024, height: 768 },
   { name: 'mobile', width: 390, height: 844 },
 ] as const) {
   for (const theme of ['light', 'dark'] as const) {
@@ -189,7 +191,7 @@ for (const device of [
 
       const layout = await page.evaluate(() => {
         const pane = document.getElementById('graph-pane')!.getBoundingClientRect()
-        const controls = [...document.querySelectorAll<HTMLButtonElement>('.canvas-control')].map((button) => {
+        const controls = [...document.querySelectorAll<HTMLButtonElement>('.canvas-control')].filter((button) => button.checkVisibility()).map((button) => {
           const rect = button.getBoundingClientRect()
           const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
           return {
@@ -213,7 +215,7 @@ for (const device of [
         return { controls, overlaps, overflow: document.documentElement.scrollWidth > window.innerWidth }
       })
 
-      expect(layout.controls).toHaveLength(6)
+      expect(layout.controls).toHaveLength(device.name === 'mobile' ? 7 : 6)
       for (const control of layout.controls) {
         expect(control.width, control.id).toBeGreaterThanOrEqual(44)
         expect(control.height, control.id).toBeGreaterThanOrEqual(44)

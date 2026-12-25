@@ -1,7 +1,8 @@
 import { exportJson, importJson, clearStorage } from './storage.js'
 import { getAggregatableTags } from './view/viewController.js'
 import { getTheme, setTheme } from './theme.js'
-import { getLabelUrl } from './view/linkUtils.js'
+import { getLabelUrl, getNodeUrl } from './view/linkUtils.js'
+import { SearchPanel } from './view/searchPanel.js'
 
 export class SidebarPanel {
   constructor(store, graph, editor, viewManager, detailPanel) {
@@ -37,6 +38,7 @@ export class SidebarPanel {
 
     this.editor.onDeselect = () => this.onSelect(null)
     this.editor.onLinkModeStart = () => this.cancelMoveMode()
+    this.editor.onLinkModeChange = () => this._updateNodeActionBar()
   }
 
   // === Tab 切换 ===
@@ -335,7 +337,43 @@ export class SidebarPanel {
         this.searchInputs.find((input) => input.offsetParent !== null)?.focus()
       })
     })
+    const input = document.getElementById('search-input')
+    const list = document.getElementById('search-results')
+    if (input && list) {
+      this.searchPanel = new SearchPanel({
+        input,
+        list,
+        getGraph: () => this.store.exportData().dataMap[this.store.getCurrentGraphId()] ?? {},
+        onPick: ({ kind, id }) => {
+          this._focusCanvas()
+          if (kind === 'edge') this.locateEdge(id)
+          else this.locateNode(id)
+        },
+      })
+    }
     this._syncSearchControls()
+  }
+
+  /** 选中并定位节点；当前视图中隐藏的节点会先展开。 */
+  locateNode(nodeId) {
+    if (!this.viewManager.revealNode(nodeId)) {
+      SidebarPanel.showToast('该节点被章节过滤隐藏，请先调整时间轴', true)
+      return
+    }
+    this.onSelect({ type: 'node', id: nodeId })
+    this.graph.focusNode(nodeId, { readable: true })
+  }
+
+  locateEdge(edgeId) {
+    const edge = this.store.getEdge(edgeId)
+    if (!edge) return
+    const shown = [edge.source, edge.target].map((id) => this.viewManager.revealNode(id)).every(Boolean)
+    if (!shown || !this.viewManager.isEdgeVisible(edgeId)) {
+      SidebarPanel.showToast('该关系被筛选条件隐藏，请先调整关系筛选或时间轴', true)
+      return
+    }
+    this.onSelect({ type: 'edge', id: edgeId })
+    this.graph.focusElement(edgeId)
   }
 
   _setSearchQuery(value) {
@@ -346,6 +384,7 @@ export class SidebarPanel {
       const { nodeIds, edgeIds } = this.store.search(this.searchQuery)
       this.graph.setHighlight([...nodeIds, ...edgeIds])
     }
+    this.searchPanel?.update(this.searchQuery)
     this._updateButtonStates()
   }
 
@@ -452,6 +491,11 @@ export class SidebarPanel {
     this.editSelectedNodeButton = document.getElementById('btn-edit-selected-node')
     this.moveNodeButton = document.getElementById('btn-move-node')
     this.cancelMoveButton = document.getElementById('btn-cancel-move')
+    this.openNodeLink = document.getElementById('btn-open-node-link')
+    this.nodeMoreButton = document.getElementById('btn-node-more')
+    this.nodeMoreMenu = document.getElementById('node-more-menu')
+    this.linkNodeButton = document.getElementById('btn-link-node')
+    this.deleteSelectedButton = document.getElementById('btn-delete-selected')
     if (!this.nodeActionBar || !this.moveNodeButton || !this.cancelMoveButton) return
 
     this.moveNodeButton.addEventListener('click', (event) => {
@@ -478,15 +522,49 @@ export class SidebarPanel {
     })
     this.editSelectedNodeButton?.addEventListener('click', (event) => {
       event.stopPropagation()
-      const nodeId = this.currentSelection?.type === 'node' ? this.currentSelection.id : null
-      if (nodeId) this.editor.startEdit(nodeId)
+      if (this.currentSelection?.type === 'edge') this.editor.startEdgeEdit(this.currentSelection.id)
+      else if (this.currentSelection?.type === 'node') this.editor.startEdit(this.currentSelection.id)
     })
+    this.nodeMoreButton?.addEventListener('click', (event) => {
+      event.stopPropagation()
+      this._setNodeMoreOpen(this.nodeMoreMenu.hidden)
+    })
+    this.linkNodeButton?.addEventListener('click', () => {
+      this._setNodeMoreOpen(false)
+      if (this._getValidNodeActionId()) this.editor.startLinkMode()
+    })
+    this.deleteSelectedButton?.addEventListener('click', () => {
+      this._setNodeMoreOpen(false)
+      if (this.currentSelection?.type === 'edge') {
+        this.editor.deleteSelected()
+        return
+      }
+      const nodeId = this._getValidNodeActionId()
+      if (nodeId) this.editor.deleteNodeById(nodeId)
+    })
+    document.addEventListener('pointerdown', (event) => {
+      if (this.nodeMoreMenu?.hidden === false && !event.target.closest('#node-more-menu, #btn-node-more')) {
+        this._setNodeMoreOpen(false)
+      }
+    }, true)
     this.cancelMoveButton.addEventListener('click', (event) => {
       event.stopPropagation()
+      if (this.editor.linkSourceId) {
+        this.editor.cancelLinkMode()
+        SidebarPanel.showToast('已取消关联')
+        return
+      }
       this.cancelMoveMode({ toast: true })
     })
     this.nodeActionBar.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || !this.moveSourceId) return
+      if (event.key !== 'Escape') return
+      if (this.nodeMoreMenu?.hidden === false) {
+        event.preventDefault()
+        this._setNodeMoreOpen(false)
+        this.nodeMoreButton.focus()
+        return
+      }
+      if (!this.moveSourceId) return
       event.preventDefault()
       this.cancelMoveMode({ toast: true })
     })
@@ -578,25 +656,54 @@ export class SidebarPanel {
     }
   }
 
+  _setNodeMoreOpen(open) {
+    if (!this.nodeMoreMenu) return
+    this.nodeMoreMenu.hidden = !open
+    this.nodeMoreButton.setAttribute('aria-expanded', String(open))
+    if (open) this.nodeMoreMenu.querySelector('button:not([hidden])')?.focus({ preventScroll: true })
+  }
+
   _updateNodeActionBar() {
     if (!this.nodeActionBar) return
-    const nodeId = this.moveSourceId ?? (this.currentSelection?.type === 'node' ? this.currentSelection.id : null)
+    this._setNodeMoreOpen(false)
+    const moving = !!this.moveSourceId
+    const linking = !moving && !!this.editor.linkSourceId
+    const picking = moving || linking
+    const selectedNodeId = this.currentSelection?.type === 'node' ? this.currentSelection.id : null
+    const nodeId = this.moveSourceId ?? this.editor.linkSourceId ?? selectedNodeId
     const node = nodeId ? this.store.getNode(nodeId) : null
-    const show = !!node && node.group !== 'org'
+    const selectedEdge = !picking && this.currentSelection?.type === 'edge'
+      ? this.store.getEdge(this.currentSelection.id)
+      : null
+    const edge = selectedEdge && !this.store.isHierarchyEdge?.(selectedEdge) ? selectedEdge : null
+    const show = !!edge || (!!node && (node.group !== 'org' || linking))
     this.nodeActionBar.classList.toggle('hidden', !show)
     if (!show) return
 
-    const moving = !!this.moveSourceId
-    const isRoot = this.store.isRootNode?.(nodeId)
-    this.nodeActionBar.classList.toggle('moving', moving)
-    this.nodeActionLabel.textContent = moving
-      ? `请选择「${node.label}」的新父节点`
-      : isRoot ? `中心主题：${node.label}` : `已选：${node.label}`
-    this.addChildNodeButton.hidden = moving
-    this.addSiblingNodeButton.hidden = moving || isRoot
-    this.editSelectedNodeButton.hidden = moving
-    this.moveNodeButton.hidden = moving || isRoot
-    this.cancelMoveButton.hidden = !moving
+    const isRoot = !edge && this.store.isRootNode?.(nodeId)
+    const nodeOnly = picking || !!edge
+    this.nodeActionBar.classList.toggle('moving', picking)
+    if (edge) this.nodeActionLabel.textContent = `关系：${edge.type}`
+    else if (moving) this.nodeActionLabel.textContent = `请选择「${node.label}」的新父节点`
+    else if (linking) this.nodeActionLabel.textContent = `请选择要与「${node.label}」关联的节点`
+    else this.nodeActionLabel.textContent = isRoot ? `中心主题：${node.label}` : `已选：${node.label}`
+    this.addChildNodeButton.hidden = nodeOnly
+    this.addSiblingNodeButton.hidden = nodeOnly || isRoot
+    this.editSelectedNodeButton.hidden = picking
+    this.moveNodeButton.hidden = nodeOnly || isRoot
+    this.cancelMoveButton.hidden = !picking
+
+    const url = nodeOnly ? null : getNodeUrl(node)
+    this.openNodeLink.hidden = !url
+    if (url) {
+      this.openNodeLink.href = url
+      this.openNodeLink.title = `打开 ${url}`
+    } else {
+      this.openNodeLink.removeAttribute('href')
+    }
+    this.nodeMoreButton.hidden = picking
+    this.linkNodeButton.hidden = nodeOnly
+    this.deleteSelectedButton.hidden = isRoot
   }
 
   _initViewControls() {
@@ -1206,7 +1313,7 @@ export class SidebarPanel {
         clearTimeout(this._treeClickTimer)
         this._treeClickTimer = setTimeout(() => {
           this._treeClickTimer = null
-          if (window.kgStore) window.kgStore.selectAndFocus(nodeId)
+          this.locateNode(nodeId)
           if (this._isMobileViewport()) {
             this.closeWorkspaceSidebar({ restoreFocus: false })
             document.activeElement?.blur?.()

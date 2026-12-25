@@ -46,6 +46,8 @@ async function request(path, opts) {
   const res = await fetch(API_BASE + path, {
     ...opts,
     headers,
+    // 关闭页面时让保存请求继续完成；浏览器限制 keepalive 请求体总量为 64KB。
+    keepalive: Boolean(opts.body) && new TextEncoder().encode(opts.body).length < 60000,
   })
 
   if (res.status === 401) {

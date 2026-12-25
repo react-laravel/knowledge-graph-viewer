@@ -35,6 +35,16 @@ export function getMinimapNodeRadius(nodeCount, emphasized = false) {
   return emphasized ? Math.min(2.5, baseRadius + 0.9) : baseRadius
 }
 
+// 手机上自动适配全图会把文字缩到无法辨认，自动定位时保持在可读范围内。
+const MIN_READABLE_ZOOM = 0.8
+const MAX_AUTO_ZOOM = 1.5
+// iOS Safari 聚焦小于 16px 的输入框会放大整个页面。
+const MIN_EDIT_FONT_SIZE = 16
+
+function isCompactViewport() {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(max-width: 900px)').matches)
+}
+
 export class GraphManager {
   constructor(container, options = {}) {
     this.container = container
@@ -62,6 +72,7 @@ export class GraphManager {
 
     this._initDragMode()
     this._initEvents()
+    this._initResize()
     this._initMinimap()
   }
 
@@ -140,6 +151,13 @@ export class GraphManager {
     this._scheduleMinimapDraw()
   }
 
+  /** 手机上小地图默认收起，返回切换后是否展开。 */
+  toggleMinimap() {
+    const open = this.minimapEl?.classList.toggle('minimap-open') ?? false
+    this._scheduleMinimapDraw()
+    return open
+  }
+
   _scheduleMinimapDraw() {
     if (!this.minimapCanvas) return
     if (this._minimapRaf) cancelAnimationFrame(this._minimapRaf)
@@ -172,6 +190,60 @@ export class GraphManager {
     const eles = this.cy.nodes().filter((n) => allowed.has(n.id()) && !n.hasClass('kg-hidden'))
     if (eles.empty()) return
     this.cy.fit(eles, 60)
+  }
+
+  /** 手机上自动适配之后调用：保证文字可读，并以选中节点或视图中心为焦点。 */
+  ensureReadable(focusNodeId = this._focusNodeId) {
+    this._focusNodeId = focusNodeId
+    if (!isCompactViewport()) return
+    const zoom = this.cy.zoom()
+    if (zoom > MAX_AUTO_ZOOM) {
+      this.zoomTo(MAX_AUTO_ZOOM)
+      return
+    }
+    if (zoom >= MIN_READABLE_ZOOM) return
+    const isShown = (node) => node.nonempty() && !node.hasClass('kg-hidden')
+    const target = [this.cy.nodes('.selected').first(), this.cy.getElementById(focusNodeId ?? '')].find(isShown)
+      ?? this.cy.nodes().not('.kg-hidden').first()
+    if (target.nonempty()) this._centerOn(target, MIN_READABLE_ZOOM)
+  }
+
+  /** 手机上开始编辑时放大到可读字号，并把目标放在画布上部，避开软键盘。 */
+  revealForEditing(id) {
+    if (!isCompactViewport()) return
+    const target = this.cy.getElementById(id)
+    if (target.empty()) return
+    const fontSize = target.isNode() ? Number.parseFloat(target.style('font-size')) : NaN
+    const minZoom = fontSize > 0 ? MIN_EDIT_FONT_SIZE / fontSize : MIN_READABLE_ZOOM
+    this._centerOn(target, Math.max(this.cy.zoom(), minZoom), 0.35)
+  }
+
+  _centerOn(target, zoom, verticalRatio = 0.5) {
+    const level = Math.max(this.cy.minZoom(), Math.min(this.cy.maxZoom(), zoom))
+    const pos = target.isNode() ? target.position() : {
+      x: (target.source().position('x') + target.target().position('x')) / 2,
+      y: (target.source().position('y') + target.target().position('y')) / 2,
+    }
+    this.cy.stop()
+    this.cy.viewport({
+      zoom: level,
+      pan: {
+        x: this.cy.width() / 2 - pos.x * level,
+        y: this.cy.height() * verticalRatio - pos.y * level,
+      },
+    })
+  }
+
+  /** 旋转屏幕等改变画布尺寸时，保持原来的画面中心。 */
+  _initResize() {
+    let size = { w: this.cy.width(), h: this.cy.height() }
+    this.cy.on('resize', () => {
+      const next = { w: this.cy.width(), h: this.cy.height() }
+      const delta = { x: (next.w - size.w) / 2, y: (next.h - size.h) / 2 }
+      const valid = size.w > 0 && size.h > 0 && next.w > 0 && next.h > 0
+      size = next
+      if (valid && (delta.x || delta.y) && isCompactViewport()) this.cy.panBy(delta)
+    })
   }
 
   getViewportState() {
@@ -571,6 +643,9 @@ export class GraphManager {
       positions[n.id()] = { ...n.position() }
     })
 
+    // Cytoscape 移除平行连线时会读取端点样式；若上次同步后还没渲染过，
+    // 就会在已移除的节点上计算样式而抛错，画布停在清空状态。先读一次样式完成计算。
+    this.cy.elements().forEach((element) => { element.numericStyle('width') })
     this.cy.elements().remove()
     this.cy.add(elements)
 
@@ -632,6 +707,7 @@ export class GraphManager {
     layout.on('layoutstop', () => {
       this._applyNodeDragMode()
       if (this._lastVisibleNodeIds?.size) this.fitToVisibleNodes(this._lastVisibleNodeIds)
+      this.ensureReadable()
       this._scheduleMinimapDraw()
     })
   }
@@ -744,6 +820,7 @@ export class GraphManager {
     this._applyNodeDragMode()
     const visible = nodes.filter((node) => !node.hasClass('kg-hidden'))
     this.cy.fit(visible.nonempty() ? visible : nodes, 80)
+    this.ensureReadable()
     this._scheduleMinimapDraw()
   }
 
@@ -765,7 +842,11 @@ export class GraphManager {
 
     if (matched.nonempty()) {
       matched.addClass('highlighted')
-      this.cy.animate({ fit: { eles: matched, padding: 80 }, duration: 300 })
+      // 手机上由搜索结果列表定位，避免输入时画面反复缩放。
+      const shown = matched.not('.kg-hidden')
+      if (shown.nonempty() && !isCompactViewport()) {
+        this.cy.animate({ fit: { eles: shown, padding: 80 }, duration: 300 })
+      }
     }
   }
 
@@ -1001,18 +1082,15 @@ export class GraphManager {
     this.cy.fit(undefined, 80)
   }
 
-  focusNode(nodeId) {
-    const node = this.cy.getElementById(nodeId)
-    if (node.empty()) return
-    const pos = node.position()
+  focusNode(nodeId, { readable = isCompactViewport() } = {}) {
+    this.focusElement(nodeId, { readable })
+  }
+
+  focusElement(id, { readable = true } = {}) {
+    const target = this.cy.getElementById(id)
+    if (target.empty()) return
     const zoom = this.cy.zoom()
-    const cw = this.cy.width()
-    const ch = this.cy.height()
-    this.cy.pan({
-      x: -pos.x * zoom + cw / 2,
-      y: -pos.y * zoom + ch / 2,
-      rendered: true,
-    })
+    this._centerOn(target, readable ? Math.max(zoom, MIN_READABLE_ZOOM) : zoom)
   }
 
   // === 私有方法 ===

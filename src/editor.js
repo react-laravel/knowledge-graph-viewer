@@ -372,9 +372,11 @@ export class InlineEditor {
   }
 
   cancelLinkMode() {
+    const wasLinking = Boolean(this.linkSourceId)
     this.linkSourceId = null
     this.graph.clearLinkSource()
     this.container.classList.remove('link-mode')
+    if (wasLinking) this.onLinkModeChange?.()
   }
 
   startLinkMode() {
@@ -388,6 +390,7 @@ export class InlineEditor {
     this.linkSourceId = this.selectedNodeId
     this.graph.setLinkSource(this.linkSourceId)
     this.container.classList.add('link-mode')
+    this.onLinkModeChange?.()
     InlineEditor.showToast('点击目标节点建立关系')
   }
 
@@ -423,6 +426,7 @@ export class InlineEditor {
 
     this.hideOverlay()
     this.selectedEdgeId = edgeId
+    if (focus) this.graph.revealForEditing?.(edgeId)
     if (!this._updateEdgeOverlayPosition(edgeId)) return
 
     this.edgeInput.value = edge.type
@@ -476,8 +480,11 @@ export class InlineEditor {
     this.editStartLabel = node.label
     this.editDirty = false
     this.graph.setSelected(nodeId)
+    this.graph.revealForEditing?.(nodeId)
     this.showNodeEditor(nodeId)
     this.nodeInput.readOnly = false
+    // iOS 只有在点击事件内同步聚焦才会弹出键盘。
+    if (window.matchMedia?.('(pointer: coarse)').matches) this.nodeInput.focus({ preventScroll: true })
     requestAnimationFrame(() => {
       if (this.editingNodeId !== nodeId) return
       if (!this._updateOverlayPosition(nodeId)) return

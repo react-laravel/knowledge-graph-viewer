@@ -4,6 +4,7 @@ import { authenticatePage } from './auth'
 type MockKnowledgeGraphApiOptions = {
   failDeleteStatus?: number
   failList?: boolean
+  failPut?: boolean
 }
 
 async function mockKnowledgeGraphApi(page: Page, options: MockKnowledgeGraphApiOptions = {}) {
@@ -85,6 +86,10 @@ async function mockKnowledgeGraphApi(page: Page, options: MockKnowledgeGraphApiO
     }
 
     if (method === 'PUT') {
+      if (options.failPut) {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+        return
+      }
       const id = Number(pathname.split('/').pop())
       const graph = serverGraphs.find((item) => item.id === id)
       const body = request.postDataJSON()
@@ -315,4 +320,57 @@ test('列表 GET 失败时数字图谱 ID 只能 PUT 不能 POST', async ({ page
     id === 42 && body.data.nodes.some((node) => node.label === '数字 ID 仍更新原图')
   ))).toBe(true)
   expect(state.postCount).toBe(0)
+})
+
+async function renameOriginal(page: Page, label: string) {
+  await page.evaluate(() => window.kgStore.editNode('原节点'))
+  const editor = page.locator('.node-editor.editing textarea')
+  await expect(editor).toBeFocused()
+  await editor.fill(label)
+  await page.locator('#cy').focus()
+  await expect.poll(() => originalLabel(page)).toBe(label)
+}
+
+function originalLabel(page: Page) {
+  return page.evaluate(() => window.cy?.getElementById('原节点').data('label'))
+}
+
+async function reloadGraph(page: Page) {
+  await page.reload()
+  await page.waitForFunction(() => window.kgStore && window.cy?.nodes().length)
+}
+
+test('保存失败时应提示未同步，刷新后保留修改并可重试成功', async ({ page }) => {
+  await authenticatePage(page, { blockKnowledgeGraphApi: false })
+  const options = { failPut: true }
+  const { serverGraphs } = await mockKnowledgeGraphApi(page, options)
+  const status = page.locator('#sync-status')
+
+  await page.goto('/')
+  await page.waitForFunction(() => window.kgStore && window.cy?.nodes().length)
+  await expect(status).toHaveText('已保存')
+  await renameOriginal(page, '离线修改')
+  await expect(status).toContainText('未同步')
+
+  await reloadGraph(page)
+  await expect.poll(() => originalLabel(page)).toBe('离线修改')
+  await expect(status).toContainText('未同步')
+
+  options.failPut = false
+  await status.getByRole('button').click()
+  await expect(status).toHaveText('已保存')
+  expect(serverGraphs[0].data.nodes[0].label).toBe('离线修改')
+})
+
+test('编辑后立即刷新不应丢失修改', async ({ page }) => {
+  await authenticatePage(page, { blockKnowledgeGraphApi: false })
+  const { serverGraphs } = await mockKnowledgeGraphApi(page)
+
+  await page.goto('/')
+  await page.waitForFunction(() => window.kgStore && window.cy?.nodes().length)
+  await renameOriginal(page, '马上刷新')
+  await reloadGraph(page)
+  await expect.poll(() => originalLabel(page)).toBe('马上刷新')
+  await expect.poll(() => serverGraphs[0].data.nodes[0].label).toBe('马上刷新')
+  expect(serverGraphs).toHaveLength(1)
 })

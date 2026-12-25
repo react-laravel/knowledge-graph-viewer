@@ -13,6 +13,7 @@ export function AppMenu() {
             <select id="graph-select" title="选择图谱" aria-label="选择图谱" />
             <div className="graph-selector-actions">
               <button className="btn btn-icon" id="btn-new-graph" title="新建图谱" aria-label="新建图谱">+</button>
+              <button className="btn btn-icon" id="btn-rename-graph" title="重命名图谱" aria-label="重命名图谱">✎</button>
               <button className="btn btn-icon danger-icon" id="btn-delete-graph" title="删除图谱" aria-label="删除图谱">×</button>
             </div>
           </div>
@@ -21,7 +22,7 @@ export function AppMenu() {
         <details className="menu-disclosure" id="menu-data">
           <summary>数据</summary>
           <div id="panel-data" className="menu-disclosure-content">
-            <p className="hint">数据保存在 localStorage</p>
+            <p className="hint">修改会自动同步到服务器，未同步的部分保留在本机</p>
             <button className="btn btn-block" id="btn-export">导出 JSON</button>
             <button className="btn btn-block" id="btn-import">导入 JSON</button>
             <input type="file" id="file-import" accept=".json" />

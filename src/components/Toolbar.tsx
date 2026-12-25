@@ -1,3 +1,8 @@
+function openShortcuts() {
+  const dialog = document.getElementById('shortcuts-dialog')
+  if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal()
+}
+
 export function Toolbar() {
   return (
     <header id="app-toolbar" className="app-toolbar" data-ui-chrome="">
@@ -19,6 +24,10 @@ export function Toolbar() {
           placeholder="搜索节点 / 关系"
           aria-label="搜索节点或关系"
           autoComplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="search-results"
+          aria-expanded={false}
         />
         <button
           type="button"
@@ -31,6 +40,7 @@ export function Toolbar() {
           ×
         </button>
       </div>
+      <ul id="search-results" className="search-results" role="listbox" aria-label="搜索结果" hidden />
       <select id="view-mode-select" className="toolbar-view-mode" aria-label="视图模式" defaultValue="focus">
         <option value="focus">中心展开</option>
         <option value="expand">渐进展开</option>
@@ -45,6 +55,9 @@ export function Toolbar() {
         aria-expanded={true}
       >
         ☷
+      </button>
+      <button type="button" className="btn btn-icon shortcuts-button" id="btn-shortcuts" aria-label="快捷键" title="快捷键（?）" onClick={openShortcuts}>
+        ?
       </button>
     </header>
   )

@@ -22,6 +22,7 @@ export class KnowledgeGraphApplication {
     const user = await requireSso()
     if (!user) return
     initAuthUi(user)
+    this.syncService.setUser(user.id)
 
     const cyContainer = document.getElementById('cy')
     this.graph = new GraphManager(cyContainer, {
@@ -49,8 +50,13 @@ export class KnowledgeGraphApplication {
 
     this._subscribeToStore()
 
+    this._initSyncEvents()
+
     try {
-      await this.syncService.loadGraphs()
+      const copyNames = await this.syncService.loadGraphs()
+      if (copyNames.length) {
+        SidebarPanel.showToast(`图谱已在别处修改或删除，本机修改另存为「${copyNames.join('」「')}」`)
+      }
     } catch {
       // API 不可用，继续使用 localStorage
     }
@@ -60,6 +66,15 @@ export class KnowledgeGraphApplication {
 
     this._initGraphSelector()
     this._updateGraphSelector()
+  }
+
+  _initSyncEvents() {
+    window.addEventListener('pagehide', () => this.syncService.flush())
+    window.addEventListener('online', () => this.syncService.retryNow())
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.syncService.flush()
+      else if (this.syncService.getStatus() === 'unsynced') this.syncService.retryNow()
+    })
   }
 
   _subscribeToStore() {
@@ -98,6 +113,13 @@ export class KnowledgeGraphApplication {
 
     document.getElementById('btn-delete-graph')?.addEventListener('click', async () => {
       if (window.kgStore) await window.kgStore.deleteGraph(this.store.getCurrentGraphId())
+    })
+
+    document.getElementById('btn-rename-graph')?.addEventListener('click', () => {
+      const id = this.store.getCurrentGraphId()
+      const current = this.store.getGraphs().find((graph) => graph.id === id)?.name ?? ''
+      const name = prompt('图谱名称：', current)?.trim().slice(0, 100)
+      if (name && name !== current) this.store.renameGraph(id, name)
     })
 
     window.kgStore = {
@@ -190,28 +212,34 @@ export class KnowledgeGraphApplication {
   }
 
   createWorkspaceController() {
-    const { store, graph, editor, viewManager } = this
+    const { store, graph, editor, viewManager, syncService } = this
     return {
       getState: () => ({
         ...graph.getViewportState(),
         canUndo: store.canUndo(),
         canRedo: store.canRedo(),
+        syncStatus: syncService.getStatus(),
+        needsLogin: syncService.needsLogin(),
       }),
       subscribe: (listener) => {
         const stopStore = store.subscribe(listener)
         const stopView = viewManager.subscribe(listener)
+        const stopSync = syncService.subscribe(listener)
         graph.cy.on('zoom', listener)
         return () => {
           stopStore()
           stopView()
+          stopSync()
           graph.cy.off('zoom', listener)
         }
       },
+      retrySync: () => syncService.retryNow(),
       undo: () => editor.handleGraphUndo(),
       redo: () => editor.handleGraphRedo(),
       zoomBy: (factor) => graph.zoomBy(factor),
       resetZoom: () => graph.zoomTo(1),
       fit: () => graph.fitVisibleGraph(),
+      toggleMinimap: () => graph.toggleMinimap(),
     }
   }
 }

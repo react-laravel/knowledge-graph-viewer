@@ -16,6 +16,8 @@ export class ViewManager {
     this.state = createDefaultViewState()
     this.listeners = new Set()
     this._aggregateMembers = new Map()
+    this._visibleNodeIds = new Set()
+    this._visibleEdgeIds = new Set()
     this.edgeDisplayStats = { visible: 0, emphasized: 0, subdued: 0 }
   }
 
@@ -99,6 +101,8 @@ export class ViewManager {
       this.state
     )
 
+    this._visibleNodeIds = visibleNodeIds
+    this._visibleEdgeIds = visibleEdgeIds
     this._aggregateMembers.clear()
     for (const agg of aggregateNodes) {
       this._aggregateMembers.set(agg.id, agg.memberIds)
@@ -121,6 +125,7 @@ export class ViewManager {
     if (!layout || mindMapStructure) {
       this.graph.fitToVisibleNodes(visibleNodeIds)
     }
+    this.graph.ensureReadable?.(this.state.focusNodeId)
 
     this._notify()
   }
@@ -194,6 +199,31 @@ export class ViewManager {
     }
     this.applyView()
     return true
+  }
+
+  isEdgeVisible(edgeId) {
+    return this._visibleEdgeIds.has(edgeId)
+  }
+
+  /**
+   * 让搜索或节点树中选中的节点出现在画布上：展开所在聚合组，
+   * 并在中心/渐进模式下把它加入展开列表，不改变当前中心。
+   * @returns {boolean} 是否可见；被章节过滤的节点仍不可见
+   */
+  revealNode(nodeId) {
+    const expandGroups = () => {
+      for (const [aggregateId, memberIds] of [...this._aggregateMembers]) {
+        if (memberIds.includes(nodeId)) this.expandAggregate(aggregateId)
+      }
+    }
+    if (this._visibleNodeIds.has(nodeId)) return true
+    expandGroups()
+    if (!this._visibleNodeIds.has(nodeId) && this.state.viewMode !== 'full') {
+      if (!this.state.expandedNodeIds.includes(nodeId)) this.state.expandedNodeIds.push(nodeId)
+      this.applyView()
+      expandGroups()
+    }
+    return this._visibleNodeIds.has(nodeId)
   }
 
   toggleCategory(categoryId) {

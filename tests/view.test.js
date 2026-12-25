@@ -11,7 +11,8 @@ import { createDefaultViewState } from '../src/view/viewState.js'
 import { ViewManager } from '../src/view/viewManager.js'
 import { defaultGraph } from '../src/data/defaultGraph.js'
 import { applyTimelineFilter } from '../src/view/chapterUtils.js'
-import { getLabelUrl } from '../src/view/linkUtils.js'
+import { getLabelUrl, getNodeUrl } from '../src/view/linkUtils.js'
+import { buildSearchResults } from '../src/view/searchPanel.js'
 
 describe('getLabelUrl', () => {
   it('识别整段为 http(s) 链接的节点名称', () => {
@@ -387,5 +388,42 @@ describe('ViewManager 视图模式', () => {
     expect(state.expandedNodeIds).toContain('ai')
     expect(computeVisibility(data, state).visibleNodeIds.has('child')).toBe(true)
     expect(applyCount).toBe(1)
+  })
+})
+
+describe('buildSearchResults', () => {
+  const graph = {
+    nodes: [
+      { id: '1', label: '小红楼', parent: '3' },
+      { id: '2', label: '红楼梦' },
+      { id: '3', label: '书' },
+      { id: '4', label: '红楼草稿', draft: true },
+    ],
+    edges: [
+      { id: 'e1', source: '1', target: '2', type: '红楼同人' },
+      { id: 'e2', source: '3', target: '1', type: '子节点', hierarchy: true },
+    ],
+  }
+
+  it('节点在前且开头匹配优先，关系显示两端名称，忽略草稿', () => {
+    const { items, total } = buildSearchResults(' 红楼 ', graph)
+    expect(items.map((item) => item.id)).toEqual(['2', '1', 'e1'])
+    expect(items[1].hint).toBe('书')
+    expect(items[2]).toMatchObject({ kind: 'edge', label: '小红楼 → 红楼梦', hint: '红楼同人' })
+    expect(total).toBe(3)
+  })
+
+  it('限制数量但保留总数，空查询和层级关系不返回结果', () => {
+    expect(buildSearchResults('红楼', graph, 1)).toMatchObject({ items: [{ id: '2' }], total: 3 })
+    expect(buildSearchResults('  ', graph).total).toBe(0)
+    expect(buildSearchResults('子节点', graph).total).toBe(0)
+  })
+})
+
+describe('getNodeUrl', () => {
+  it('名称中的链接优先，其次是第一个有效的详情链接', () => {
+    expect(getNodeUrl({ label: 'https://a.com/', links: [{ url: 'https://b.com/' }] })).toBe('https://a.com/')
+    expect(getNodeUrl({ label: 'A', links: [{ url: 'javascript:alert(1)' }, { url: 'https://b.com/' }] })).toBe('https://b.com/')
+    expect(getNodeUrl({ label: 'A' })).toBeNull()
   })
 })

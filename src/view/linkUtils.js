@@ -16,3 +16,10 @@ export function getLabelUrl(label) {
   const raw = String(label ?? '').trim()
   return /^https?:\/\/\S+$/i.test(raw) ? normalizeHttpUrl(raw) : null
 }
+
+/** 节点名称中的链接优先，其次是详情里的第一个有效链接 */
+export function getNodeUrl(node) {
+  const links = Array.isArray(node?.links) ? node.links : []
+  return [getLabelUrl(node?.label), ...links.map((link) => normalizeHttpUrl(link?.url)), normalizeHttpUrl(node?.url)]
+    .find(Boolean) ?? null
+}
