@@ -186,6 +186,24 @@ describe('GraphSyncService', () => {
     vi.clearAllTimers()
     vi.useRealTimers()
   })
+
+  it('deletes and returns the resolved server ID when called with a stale temporary ID', async () => {
+    const store = createStore({
+      graphs: [{ id: 'local-1', name: '技术', description: '' }],
+      currentGraphId: 'local-1',
+      dataMap: { 'local-1': { nodes: [{ id: 'root' }], edges: [] } },
+    })
+    const api = createApi({
+      create: vi.fn(async () => ({ id: 99, name: '技术', description: '' })),
+    })
+    const service = new GraphSyncService(store, { api })
+
+    await service.saveNow('local-1')
+    const resolvedId = await service.deleteGraph('local-1')
+
+    expect(resolvedId).toBe('99')
+    expect(api.delete).toHaveBeenCalledWith(99)
+  })
 })
 
 describe('GraphSyncService 未同步修改', () => {

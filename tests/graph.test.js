@@ -42,6 +42,31 @@ describe('canvas visibility state', () => {
     expect(fit).toHaveBeenCalledExactlyOnceWith(new Set(['root', 'visible']))
     cy.destroy()
   })
+
+  it('点击空白画布命中检测应忽略 .kg-hidden 隐藏节点', () => {
+    const cy = cytoscape({
+      headless: true,
+      styleEnabled: false,
+      elements: [
+        { data: { id: 'hidden-node', label: '隐藏节点' }, position: { x: 100, y: 100 } },
+        { data: { id: 'visible-node', label: '可见节点' }, position: { x: 100, y: 100 } },
+      ],
+    })
+    const graph = Object.create(GraphManager.prototype)
+    graph.cy = cy
+    const hidden = cy.getElementById('hidden-node')
+    const visible = cy.getElementById('visible-node')
+    hidden.addClass('kg-hidden')
+
+    const box = hidden.renderedBoundingBox({ includeLabels: true, includeOverlays: false })
+    const center = { x: (box.x1 + box.x2) / 2, y: (box.y1 + box.y2) / 2 }
+
+    expect(graph._topLeafNodeAt(center)?.id()).toBe('visible-node')
+
+    visible.addClass('kg-hidden')
+    expect(graph._topLeafNodeAt(center)).toBeNull()
+    cy.destroy()
+  })
 })
 
 describe('graph sync', () => {

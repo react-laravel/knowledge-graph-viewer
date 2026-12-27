@@ -160,15 +160,19 @@ export class KnowledgeGraphApplication {
         const onlyCenterNode = nodes.length === 1 && this.store.isRootNode(nodes[0].id)
         if (!onlyCenterNode && !confirm('确定删除这个图谱吗？')) return
         const graphId = String(id)
+        let resolvedGraphId = graphId
         try {
-          await this.syncService.deleteGraph(graphId)
+          resolvedGraphId = (await this.syncService.deleteGraph(graphId)) ?? graphId
         } catch (error) {
           SidebarPanel.showToast(error?.message || '删除图谱失败，请稍后重试', true)
           this._updateGraphSelector()
           return
         }
 
-        this.store.deleteGraph(graphId)
+        const targetGraphId = this.store.getGraphs().some((graph) => graph.id === resolvedGraphId)
+          ? resolvedGraphId
+          : graphId
+        this.store.deleteGraph(targetGraphId)
         this.editor.deselect()
         this._updateGraphSelector()
         this.ui.syncInitialSelection()
@@ -203,7 +207,7 @@ export class KnowledgeGraphApplication {
     select.innerHTML = graphs
       .map(
         (g) =>
-          `<option value="${g.id}" ${g.id === currentId ? 'selected' : ''}>${SidebarPanel.escapeHtml(g.name || '未命名')}</option>`
+          `<option value="${SidebarPanel.escapeHtml(g.id)}" ${g.id === currentId ? 'selected' : ''}>${SidebarPanel.escapeHtml(g.name || '未命名')}</option>`
       )
       .join('')
 

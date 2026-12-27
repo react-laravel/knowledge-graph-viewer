@@ -266,6 +266,23 @@ describe('viewController', () => {
     expect(allowedNodes.has('a')).toBe(true)
     expect(allowedNodes.has('b')).toBe(false)
   })
+
+  it('存在循环 parent 引用时 computeVisibility 应安全结束不死循环', () => {
+    const cyclicNodes = [
+      { id: 'org1', label: '组织1', group: 'org', parent: 'org2' },
+      { id: 'org2', label: '组织2', group: 'org', parent: 'org1' },
+      { id: 'member', label: '成员', parent: 'org1' },
+    ]
+    const state = createDefaultViewState({
+      viewMode: 'full',
+      collapsedOrgIds: ['org1'],
+      activeCategories: defaultActiveCategories(),
+    })
+
+    const result = computeVisibility({ nodes: cyclicNodes, edges: [] }, state)
+    expect(result.visibleNodeIds.has('org1')).toBe(true)
+    expect(result.visibleNodeIds.has('member')).toBe(false)
+  })
 })
 
 describe('ViewManager 视图模式', () => {

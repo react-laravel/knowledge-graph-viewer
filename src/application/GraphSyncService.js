@@ -196,6 +196,7 @@ export class GraphSyncService {
       return candidateId !== id && candidateId !== resolvedId
     })
     this.onCatalogChange()
+    return resolvedId
   }
 
   _resolveGraphId(graphId) {

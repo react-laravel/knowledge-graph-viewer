@@ -1,3 +1,5 @@
+import { showToast } from './toast.js'
+
 /** 图谱内联编辑：单击选择，双击或 Enter/F2 编辑，Tab 子节点，编辑中 Enter 创建同级节点（中心主题创建子主题） */
 
 export class InlineEditor {
@@ -197,7 +199,9 @@ export class InlineEditor {
           const nodes = this.store.getAllNodes()
           if (nodes.length === 0) {
             const id = this.store.addDraftChildNode(null)
+            this.onNodeCreated?.(id, null)
             this.selectNode(id)
+            this.onNodeSelectionChanged?.(id)
             this.startEdit(id)
           } else {
             this.selectNode(nodes[0].id)
@@ -314,13 +318,7 @@ export class InlineEditor {
   }
 
   static showToast(message, isError = false) {
-    const toast = document.getElementById('toast')
-    toast.textContent = message
-    toast.className = `toast show${isError ? ' error' : ''}`
-    clearTimeout(InlineEditor._toastTimer)
-    InlineEditor._toastTimer = setTimeout(() => {
-      toast.className = 'toast'
-    }, 2500)
+    showToast(message, isError)
   }
 
   // === 公开 API ===
@@ -614,6 +612,7 @@ export class InlineEditor {
     this.onNodeCreated?.(childId, fromId)
     this.graph.positionNearParent(fromId, childId)
     this.selectNode(childId)
+    this.onNodeSelectionChanged?.(childId)
     this.startEdit(childId)
     return childId
   }
@@ -628,6 +627,7 @@ export class InlineEditor {
       this.onNodeCreated?.(childId, fromId)
       this.graph.positionNearParent(fromId, childId)
       this.selectNode(childId)
+      this.onNodeSelectionChanged?.(childId)
       this.startEdit(childId)
       return childId
     }
@@ -637,6 +637,7 @@ export class InlineEditor {
     this.onNodeCreated?.(siblingId, parentId)
     if (parentId) this.graph.positionNearParent(parentId, siblingId)
     this.selectNode(siblingId)
+    this.onNodeSelectionChanged?.(siblingId)
     this.startEdit(siblingId)
     return siblingId
   }

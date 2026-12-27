@@ -550,6 +550,13 @@ describe('KnowledgeStore', () => {
     it('源节点不存在抛错', () => {
       expect(() => store.addEdge({ source: 'x', target: 'a', type: 'x' })).toThrow('源节点不存在')
     })
+
+    it('已有层级边时仍允许添加父子节点间的普通业务关系', () => {
+      store.createGraph('技术')
+      const childId = store.addChildNode('root', 'AI')
+      const edgeId = store.addEdge({ source: 'root', target: childId, type: '核心方向' })
+      expect(store.getEdge(edgeId)).toMatchObject({ source: 'root', target: childId, type: '核心方向' })
+    })
   })
 
   describe('updateEdge', () => {
@@ -823,6 +830,17 @@ describe('KnowledgeStore', () => {
       expect(store._draftHistoryEntries).toEqual({})
       expect(store._edgeIdCounter).toBeLessThan(999999)
       expect(store.canUndo()).toBe(false)
+    })
+
+    it('修改默认示例节点后再次恢复默认示例不应被上次修改污染', () => {
+      store.resetToDefault()
+      const firstNode = store.getAllNodes()[0]
+      const originalLabel = firstNode.label
+      store.updateNode(firstNode.id, { label: '被篡改的名称' })
+      expect(store.getNode(firstNode.id).label).toBe('被篡改的名称')
+
+      store.resetToDefault()
+      expect(store.getNode(firstNode.id).label).toBe(originalLabel)
     })
   })
 

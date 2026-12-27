@@ -97,8 +97,10 @@ export function computeVisibility({ nodes, edges }, viewState) {
 
   // compound 父链（时间轴下不拉入尚未出场的组织）
   for (const id of [...visibleNodeIds]) {
+    const visited = new Set([id])
     let pid = nodeById[id]?.parent
-    while (pid && nodeById[pid]) {
+    while (pid && nodeById[pid] && !visited.has(pid)) {
+      visited.add(pid)
       if (!timelineOn || timelineNodes.has(pid)) visibleNodeIds.add(pid)
       pid = nodeById[pid].parent
     }
@@ -253,20 +255,23 @@ function bfsMultiSeed(seeds, depth, adj) {
   return visible
 }
 
-function hideDescendants(orgId, nodes, visibleSet) {
+function hideDescendants(orgId, nodes, visibleSet, visited = new Set([orgId])) {
   const children = nodes.filter((n) => n.parent === orgId)
   for (const c of children) {
+    if (visited.has(c.id)) continue
+    visited.add(c.id)
     visibleSet.delete(c.id)
-    if (c.group === 'org') hideDescendants(c.id, nodes, visibleSet)
-    else hideDescendantsByParent(c.id, nodes, visibleSet)
+    if (c.group === 'org') hideDescendants(c.id, nodes, visibleSet, visited)
+    else hideDescendantsByParent(c.id, nodes, visibleSet, visited)
   }
 }
 
-function hideDescendantsByParent(parentId, nodes, visibleSet) {
+function hideDescendantsByParent(parentId, nodes, visibleSet, visited = new Set([parentId])) {
   for (const n of nodes) {
-    if (n.parent === parentId) {
+    if (n.parent === parentId && !visited.has(n.id)) {
+      visited.add(n.id)
       visibleSet.delete(n.id)
-      hideDescendantsByParent(n.id, nodes, visibleSet)
+      hideDescendantsByParent(n.id, nodes, visibleSet, visited)
     }
   }
 }

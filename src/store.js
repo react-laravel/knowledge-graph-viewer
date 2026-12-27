@@ -2,6 +2,17 @@ import { defaultGraph } from './data/defaultGraph.js'
 import { loadFromStorage, saveToStorage } from './storage.js'
 import { enrichEdge, enrichEdges } from './view/relationCategories.js'
 
+function cloneDefaultGraph() {
+  return {
+    nodes: defaultGraph.nodes.map((node) => ({
+      ...node,
+      ...(Array.isArray(node.tags) ? { tags: [...node.tags] } : {}),
+      ...(Array.isArray(node.links) ? { links: node.links.map((link) => ({ ...link })) } : {}),
+    })),
+    edges: defaultGraph.edges.map((edge) => ({ ...edge })),
+  }
+}
+
 function normalizeNodeLinks(links) {
   if (!Array.isArray(links)) return []
   return links
@@ -68,7 +79,7 @@ export class KnowledgeStore {
       { id: 'default', name: '示例图谱', description: '', updatedAt: new Date().toISOString() },
     ]
     this.dataMap = initialData?.dataMap ?? {
-      default: { nodes: [...defaultGraph.nodes], edges: [...defaultGraph.edges] },
+      default: cloneDefaultGraph(),
     }
     this.currentGraphId = initialData?.currentGraphId ?? 'default'
     this._ensureStacks(this.currentGraphId)
@@ -601,7 +612,7 @@ export class KnowledgeStore {
     const { nodes, edges } = this._currentData()
     if (!nodes.some((n) => n.id === source)) throw new Error('源节点不存在')
     if (!nodes.some((n) => n.id === target)) throw new Error('目标节点不存在')
-    if (edges.some((e) => e.source === source && e.target === target)) {
+    if (edges.some((e) => !isHierarchyEdge(e) && e.source === source && e.target === target)) {
       throw new Error('该关系已存在')
     }
 
@@ -821,7 +832,7 @@ export class KnowledgeStore {
     if (!this.dataMap[this.currentGraphId] || !this.graphs.some((g) => g.id === this.currentGraphId)) {
       this.currentGraphId = this.graphs[0].id
       if (!this.dataMap[this.currentGraphId]) {
-        this.dataMap[this.currentGraphId] = { nodes: [...defaultGraph.nodes], edges: [...defaultGraph.edges] }
+        this.dataMap[this.currentGraphId] = cloneDefaultGraph()
       }
     }
     this._clearAllHistory()
@@ -832,7 +843,7 @@ export class KnowledgeStore {
   resetToDefault() {
     const id = this._generateId()
     this.graphs = [{ id, name: '示例图谱', description: '', updatedAt: new Date().toISOString() }]
-    this.dataMap = { [id]: { nodes: [...defaultGraph.nodes], edges: [...defaultGraph.edges] } }
+    this.dataMap = { [id]: cloneDefaultGraph() }
     this.currentGraphId = id
     this._clearAllHistory()
     this._syncEdgeCounter()

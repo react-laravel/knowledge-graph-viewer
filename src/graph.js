@@ -1103,7 +1103,7 @@ export class GraphManager {
     let topZ = -Infinity
 
     this.cy.nodes().forEach((n) => {
-      if (n.isParent()) return
+      if (n.isParent() || n.hasClass('kg-hidden')) return
       const bb = n.renderedBoundingBox()
       if (x < bb.x1 || x > bb.x2 || y < bb.y1 || y > bb.y2) return
       const z = Number(n.style('z-index') || 0)
